@@ -1,0 +1,163 @@
+@baseUrl = http://localhost:8080
+
+### Setores
+POST {{baseUrl}}/setores
+Content-Type: application/json
+
+{
+  "nome": "Biblioteca",
+  "sigla": "BIB"
+}
+
+###
+GET {{baseUrl}}/setores?page=0&size=10&sort=nome,asc
+
+###
+GET {{baseUrl}}/setores/1
+
+###
+PUT {{baseUrl}}/setores/1
+Content-Type: application/json
+
+{
+  "nome": "Tecnologia da Informação",
+  "sigla": "COTIC"
+}
+
+###
+DELETE {{baseUrl}}/setores/3
+
+### Categorias
+POST {{baseUrl}}/categorias
+Content-Type: application/json
+
+{
+  "nome": "Impressoras",
+  "descricao": "Suporte para impressoras e scanners.",
+  "setorId": 1
+}
+
+###
+GET {{baseUrl}}/categorias?nome=rede&setorId=1&page=0&size=10
+
+###
+GET {{baseUrl}}/categorias/2
+
+###
+GET {{baseUrl}}/setores/1/categorias?page=0&size=10
+
+###
+PUT {{baseUrl}}/categorias/1
+Content-Type: application/json
+
+{
+  "nome": "Computadores e projetores",
+  "descricao": "Suporte a computadores, projetores e periféricos.",
+  "setorId": 1
+}
+
+###
+DELETE {{baseUrl}}/categorias/5
+
+### Usuários
+POST {{baseUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Elisa Solicitante",
+  "email": "elisa@ifrn.edu.br",
+  "matricula": "20260005",
+  "tipo": "SOLICITANTE"
+}
+
+###
+GET {{baseUrl}}/usuarios?tipo=TECNICO&setorId=1&page=0&size=10
+
+###
+GET {{baseUrl}}/usuarios/1
+
+###
+PUT {{baseUrl}}/usuarios/1
+Content-Type: application/json
+
+{
+  "nome": "Ana Solicitante",
+  "email": "ana.solicitante@ifrn.edu.br",
+  "matricula": "20260001",
+  "tipo": "SOLICITANTE"
+}
+
+### Chamados
+# @name abrirChamado
+POST {{baseUrl}}/chamados
+Content-Type: application/json
+
+{
+  "titulo": "Projetor sem imagem",
+  "descricao": "O projetor da sala 10 liga, mas não exibe imagem.",
+  "local": "Bloco A, sala 10",
+  "categoriaId": 1,
+  "solicitanteId": 1
+}
+
+###
+@chamadoId = {{abrirChamado.response.body.$.id}}
+
+###
+GET {{baseUrl}}/chamados?status=ABERTO&setorId=1&prioridade=MEDIA&page=0&size=10&sort=dataAbertura,desc
+
+###
+GET {{baseUrl}}/chamados/{{chamadoId}}
+
+###
+GET {{baseUrl}}/usuarios/1/chamados?status=ABERTO&page=0&size=10
+
+###
+PATCH {{baseUrl}}/chamados/{{chamadoId}}/assumir
+Content-Type: application/json
+
+{
+  "tecnicoId": 3
+}
+
+###
+POST {{baseUrl}}/chamados/{{chamadoId}}/interacoes
+Content-Type: application/json
+
+{
+  "autorId": 3,
+  "texto": "Iniciei a verificação do equipamento."
+}
+
+###
+PATCH {{baseUrl}}/chamados/{{chamadoId}}/resolver
+Content-Type: application/json
+
+{
+  "tecnicoId": 3,
+  "solucao": "Cabo HDMI substituído e imagem restaurada."
+}
+
+### Abre um segundo chamado para testar o cancelamento
+# @name chamadoCancelamento
+POST {{baseUrl}}/chamados
+Content-Type: application/json
+
+{
+  "titulo": "Solicitação para cancelamento",
+  "descricao": "Chamado de demonstração.",
+  "local": "Laboratório 2",
+  "categoriaId": 2,
+  "solicitanteId": 1
+}
+
+###
+@chamadoCancelamentoId = {{chamadoCancelamento.response.body.$.id}}
+
+###
+PATCH {{baseUrl}}/chamados/{{chamadoCancelamentoId}}/cancelar
+Content-Type: application/json
+
+{
+  "solicitanteId": 1
+}
