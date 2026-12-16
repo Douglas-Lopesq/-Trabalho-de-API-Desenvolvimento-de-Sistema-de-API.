@@ -5,6 +5,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -69,6 +70,11 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> tipoDeMidiaNaoSuportado(HttpMediaTypeNotSupportedException ex,
                                                              HttpServletRequest request) {
         return erro(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Tipo de conteúdo não suportado.", request);
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiError> credenciaisInvalidas(BadCredentialsException ex, HttpServletRequest request) {
+        return erro(HttpStatus.UNAUTHORIZED, "Credenciais inválidas.", request);
     }
 
     private ResponseEntity<ApiError> erro(HttpStatus status, String mensagem, HttpServletRequest request) {

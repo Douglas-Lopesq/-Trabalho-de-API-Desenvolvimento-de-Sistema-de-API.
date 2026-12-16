@@ -111,6 +111,34 @@ O Flyway registra migrations aplicadas em `flyway_schema_history` e valida seus 
 
 `ddl-auto=update` não é usado em produção porque delega alterações de esquema ao ORM, sem um histórico explícito, reproduzível e revisável, além de dificultar a evolução segura entre ambientes.
 
+## Autenticação da versão 2
+
+O banco inicial contém um administrador:
+
+- Email: `admin@ifrn.edu.br`
+- Senha: `Admin@123`
+
+Os solicitantes podem usar:
+
+- `POST /auth/registrar` para criar uma conta com perfil SOLICITANTE.
+- `POST /auth/login` com email e senha para receber um token JWT.
+
+Envie o token em todas as demais requisições:
+
+```text
+Authorization: Bearer <token>
+```
+
+A chave JWT e o tempo de expiração podem ser definidos pelas variáveis `JWT_SECRET` e `JWT_EXPIRATION_MS`.
+
+## Perfis e autorização
+
+- `ADMIN`: administra setores, categorias e usuários/técnicos e lista todos os chamados.
+- `SOLICITANTE`: abre chamados próprios, consulta seus chamados e registra interações próprias.
+- `TECNICO`: lista chamados do próprio setor, assume chamados, registra interações e resolve chamados atribuídos.
+
+Endpoints sem token retornam `401`. Usuários autenticados sem permissão recebem `403`.
+
 ## Exemplos
 
 Veja [`requests.http`](./requests.http) para uma coleção executável com os principais fluxos da API.

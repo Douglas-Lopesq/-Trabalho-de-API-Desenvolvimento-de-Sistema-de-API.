@@ -54,7 +54,7 @@ public class Chamado {
     @OrderBy("dataHora ASC")
     private List<Interacao> interacoes = new ArrayList<>();
 
-    protected Chamado() {
+    public Chamado() {
     }
 
     public Chamado(String titulo, String descricao, String local, Prioridade prioridade,

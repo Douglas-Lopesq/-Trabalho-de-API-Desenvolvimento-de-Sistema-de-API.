@@ -7,9 +7,12 @@ import br.edu.ifrn.chamados.model.*;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
 import br.edu.ifrn.chamados.repository.ChamadoRepository;
 import br.edu.ifrn.chamados.repository.UsuarioRepository;
+import br.edu.ifrn.chamados.mapper.ChamadoMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,12 +24,14 @@ public class ChamadoService {
     private final ChamadoRepository chamados;
     private final CategoriaRepository categorias;
     private final UsuarioRepository usuarios;
+    private final ChamadoMapper chamadoMapper;
 
     public ChamadoService(ChamadoRepository chamados, CategoriaRepository categorias,
-                          UsuarioRepository usuarios) {
+                          UsuarioRepository usuarios, ChamadoMapper chamadoMapper) {
         this.chamados = chamados;
         this.categorias = categorias;
         this.usuarios = usuarios;
+        this.chamadoMapper = chamadoMapper;
     }
 
     public ChamadoResponse criar(ChamadoRequest request) {
@@ -36,8 +41,9 @@ public class ChamadoService {
         }
         Categoria categoria = categorias.findById(request.categoriaId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Categoria", request.categoriaId()));
-        return resposta(chamados.save(new Chamado(request.titulo().trim(), request.descricao().trim(),
-                request.local().trim(), request.prioridade(), solicitante, categoria)), false);
+        exigirIdentidade(request.solicitanteId(), "Somente o próprio solicitante pode abrir este chamado.");
+        return chamadoMapper.toResponse(chamados.save(new Chamado(request.titulo().trim(), request.descricao().trim(),
+                request.local().trim(), request.prioridade(), solicitante, categoria)));
     }
 
     @Transactional(readOnly = true)
@@ -61,12 +67,22 @@ public class ChamadoService {
             }
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
-        return chamados.findAll(spec, pageable).map(chamado -> resposta(chamado, false));
+        return chamados.findAll(spec, pageable).map(chamadoMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public ChamadoResponse buscar(Long id) {
-        return resposta(obterChamado(id), true);
+        Chamado chamado = obterChamado(id);
+        Usuario autenticado = usuarioAutenticado();
+        if (autenticado != null && autenticado.getTipo() == TipoUsuario.SOLICITANTE
+                && !chamado.getSolicitante().getId().equals(autenticado.getId())) {
+            throw new RegraNegocioException("Solicitante não pode consultar chamado de outro usuário.");
+        }
+        if (autenticado != null && autenticado.getTipo() == TipoUsuario.TECNICO
+                && !chamado.getCategoria().getSetor().getId().equals(autenticado.getSetor().getId())) {
+            throw new RegraNegocioException("Técnico não pode consultar chamado de outro setor.");
+        }
+        return chamadoMapper.toResponse(chamado);
     }
 
     @Transactional(readOnly = true)
@@ -76,18 +92,19 @@ public class ChamadoService {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             if (usuario.getTipo() == TipoUsuario.SOLICITANTE) {
                 predicates.add(cb.equal(root.get("solicitante").get("id"), usuarioId));
-            } else {
-                predicates.add(cb.equal(root.get("tecnico").get("id"), usuarioId));
+            } else if (usuario.getTipo() == TipoUsuario.TECNICO) {
+                predicates.add(cb.equal(root.get("categoria").get("setor").get("id"), usuario.getSetor().getId()));
             }
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
-        return chamados.findAll(spec, pageable).map(chamado -> resposta(chamado, false));
+        return chamados.findAll(spec, pageable).map(chamadoMapper::toResponse);
     }
 
     public ChamadoResponse assumir(Long id, Long tecnicoId) {
         Chamado chamado = obterChamadoParaAtualizar(id);
         exigirStatus(chamado, StatusChamado.ABERTO);
+        exigirIdentidade(tecnicoId, "Somente o próprio técnico pode assumir este chamado.");
         Usuario tecnico = obterUsuario(tecnicoId);
         if (tecnico.getTipo() != TipoUsuario.TECNICO) {
             throw new RegraNegocioException("Apenas um técnico pode assumir o chamado.");
@@ -96,27 +113,29 @@ public class ChamadoService {
             throw new RegraNegocioException("O técnico não pertence ao setor responsável pela categoria.");
         }
         chamado.assumir(tecnico);
-        return resposta(chamados.save(chamado), true);
+        return chamadoMapper.toResponse(chamados.save(chamado));
     }
 
     public ChamadoResponse resolver(Long id, ResolucaoRequest request) {
         Chamado chamado = obterChamadoParaAtualizar(id);
         exigirStatus(chamado, StatusChamado.EM_ATENDIMENTO);
+        exigirIdentidade(request.tecnicoId(), "Somente o próprio técnico atribuído pode resolver este chamado.");
         if (chamado.getTecnico() == null || !chamado.getTecnico().getId().equals(request.tecnicoId())) {
             throw new RegraNegocioException("Somente o técnico atribuído pode resolver o chamado.");
         }
         chamado.resolver(request.solucao().trim());
-        return resposta(chamados.save(chamado), true);
+        return chamadoMapper.toResponse(chamados.save(chamado));
     }
 
     public ChamadoResponse cancelar(Long id, Long solicitanteId) {
         Chamado chamado = obterChamadoParaAtualizar(id);
         exigirStatus(chamado, StatusChamado.ABERTO);
+        exigirIdentidade(solicitanteId, "Somente o próprio solicitante pode cancelar este chamado.");
         if (!chamado.getSolicitante().getId().equals(solicitanteId)) {
             throw new RegraNegocioException("Somente o solicitante do chamado pode cancelá-lo.");
         }
         chamado.cancelar();
-        return resposta(chamados.save(chamado), true);
+        return chamadoMapper.toResponse(chamados.save(chamado));
     }
 
     public ChamadoResponse adicionarInteracao(Long id, InteracaoRequest request) {
@@ -131,8 +150,9 @@ public class ChamadoService {
         if (!solicitante && !tecnicoAtribuido) {
             throw new RegraNegocioException("Somente o solicitante e o técnico atribuído podem interagir.");
         }
+        exigirIdentidade(request.autorId(), "Somente o próprio participante pode registrar a interação.");
         chamado.adicionarInteracao(new Interacao(request.texto().trim(), chamado, autor));
-        return resposta(chamados.save(chamado), true);
+        return chamadoMapper.toResponse(chamados.save(chamado));
     }
 
     private void validarPeriodo(LocalDate inicio, LocalDate fim) {
@@ -160,22 +180,20 @@ public class ChamadoService {
         return usuarios.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário", id));
     }
 
-    private static ChamadoResponse resposta(Chamado chamado, boolean incluirInteracoes) {
-        var lista = incluirInteracoes
-                ? chamado.getInteracoes().stream()
-                    .map(interacao -> new InteracaoResponse(interacao.getId(), interacao.getTexto(),
-                            interacao.getDataHora(), interacao.getAutor().getId(), interacao.getAutor().getNome()))
-                    .toList()
-                : java.util.List.<InteracaoResponse>of();
-        return new ChamadoResponse(
-                chamado.getId(), chamado.getTitulo(), chamado.getDescricao(), chamado.getLocal(),
-                chamado.getPrioridade(), chamado.getStatus(), chamado.getDataAbertura(),
-                chamado.getDataFechamento(), chamado.getSolucao(),
-                chamado.getSolicitante().getId(), chamado.getSolicitante().getNome(),
-                chamado.getCategoria().getId(), chamado.getCategoria().getNome(),
-                chamado.getCategoria().getSetor().getId(), chamado.getCategoria().getSetor().getNome(),
-                chamado.getTecnico() == null ? null : chamado.getTecnico().getId(),
-                chamado.getTecnico() == null ? null : chamado.getTecnico().getNome(), lista
-        );
+    private Usuario usuarioAutenticado() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof Usuario usuario)) {
+            return null;
+        }
+        return usuario;
+    }
+
+    private void exigirIdentidade(Long usuarioId, String mensagem) {
+        Usuario autenticado = usuarioAutenticado();
+        if (autenticado != null && autenticado.getTipo() != TipoUsuario.ADMIN
+                && !autenticado.getId().equals(usuarioId)) {
+            throw new RegraNegocioException(mensagem);
+        }
     }
 }

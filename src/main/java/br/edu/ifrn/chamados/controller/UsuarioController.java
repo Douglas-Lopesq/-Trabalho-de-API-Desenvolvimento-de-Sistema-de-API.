@@ -11,11 +11,13 @@ import br.edu.ifrn.chamados.service.ChamadoService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
 @RestController
 @RequestMapping("/usuarios")
+@PreAuthorize("hasRole('ADMIN')")
 public class UsuarioController {
     private final UsuarioService service;
     private final ChamadoService chamadoService;

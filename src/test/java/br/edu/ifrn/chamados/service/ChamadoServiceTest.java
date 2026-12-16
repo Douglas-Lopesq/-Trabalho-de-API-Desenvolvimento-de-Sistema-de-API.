@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.ChamadoRequest;
 import br.edu.ifrn.chamados.dto.InteracaoRequest;
 import br.edu.ifrn.chamados.dto.ResolucaoRequest;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.mapper.ChamadoMapper;
 import br.edu.ifrn.chamados.model.*;
 import br.edu.ifrn.chamados.repository.CategoriaRepository;
 import br.edu.ifrn.chamados.repository.ChamadoRepository;
@@ -36,7 +37,7 @@ class ChamadoServiceTest {
         chamados = mock(ChamadoRepository.class);
         categorias = mock(CategoriaRepository.class);
         usuarios = mock(UsuarioRepository.class);
-        service = new ChamadoService(chamados, categorias, usuarios);
+        service = new ChamadoService(chamados, categorias, usuarios, mock(ChamadoMapper.class));
 
         setorCotic = new Setor("Tecnologia", "COTIC");
         setorManut = new Setor("Manutenção", "MANUT");

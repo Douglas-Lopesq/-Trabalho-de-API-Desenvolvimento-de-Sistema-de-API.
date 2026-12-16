@@ -24,7 +24,7 @@ public class Interacao {
     @JoinColumn(name = "autor_id", nullable = false)
     private Usuario autor;
 
-    protected Interacao() {
+    public Interacao() {
     }
 
     public Interacao(String texto, Chamado chamado, Usuario autor) {

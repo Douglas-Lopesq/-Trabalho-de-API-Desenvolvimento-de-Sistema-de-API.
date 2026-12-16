@@ -9,6 +9,7 @@ import br.edu.ifrn.chamados.repository.CategoriaRepository;
 import br.edu.ifrn.chamados.repository.ChamadoRepository;
 import br.edu.ifrn.chamados.repository.SetorRepository;
 import br.edu.ifrn.chamados.repository.UsuarioRepository;
+import br.edu.ifrn.chamados.mapper.SetorMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -22,13 +23,15 @@ public class SetorService {
     private final CategoriaRepository categorias;
     private final UsuarioRepository usuarios;
     private final ChamadoRepository chamados;
+    private final SetorMapper setorMapper;
 
     public SetorService(SetorRepository setores, CategoriaRepository categorias,
-                        UsuarioRepository usuarios, ChamadoRepository chamados) {
+                        UsuarioRepository usuarios, ChamadoRepository chamados, SetorMapper setorMapper) {
         this.setores = setores;
         this.categorias = categorias;
         this.usuarios = usuarios;
         this.chamados = chamados;
+        this.setorMapper = setorMapper;
     }
 
     @Transactional(readOnly = true)
@@ -37,19 +40,21 @@ public class SetorService {
             if (nome == null || nome.isBlank()) return cb.conjunction();
             return cb.like(cb.lower(root.get("nome")), "%" + nome.trim().toLowerCase() + "%");
         };
-        return setores.findAll(spec, pageable).map(SetorService::resposta);
+        return setores.findAll(spec, pageable).map(setorMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public SetorResponse buscar(Long id) {
-        return resposta(obter(id));
+        return setorMapper.toResponse(obter(id));
     }
 
     public SetorResponse criar(SetorRequest request) {
         if (setores.existsBySiglaIgnoreCase(request.sigla().trim())) {
             throw new RegraNegocioException("Já existe um setor com esta sigla.");
         }
-        return resposta(setores.save(new Setor(request.nome().trim(), request.sigla().trim())));
+        Setor setor = setorMapper.toEntity(request);
+        setor.atualizar(request.nome().trim(), request.sigla().trim());
+        return setorMapper.toResponse(setores.save(setor));
     }
 
     public SetorResponse atualizar(Long id, SetorRequest request) {
@@ -57,8 +62,8 @@ public class SetorService {
         if (setores.existsBySiglaIgnoreCaseAndIdNot(request.sigla().trim(), id)) {
             throw new RegraNegocioException("Já existe um setor com esta sigla.");
         }
-        setor.atualizar(request.nome().trim(), request.sigla().trim());
-        return resposta(setores.save(setor));
+        setorMapper.updateEntity(request, setor);
+        return setorMapper.toResponse(setores.save(setor));
     }
 
     public void excluir(Long id) {
@@ -72,9 +77,5 @@ public class SetorService {
 
     public Setor obter(Long id) {
         return setores.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Setor", id));
-    }
-
-    private static SetorResponse resposta(Setor setor) {
-        return new SetorResponse(setor.getId(), setor.getNome(), setor.getSigla());
     }
 }
