@@ -12,6 +12,20 @@ docker compose up --build
 
 Após a inicialização, a API responde em `http://localhost:8080`. O PostgreSQL e a aplicação são iniciados juntos, e as migrations criam o esquema e os dados iniciais. Os dados do banco permanecem no volume `postgres_data`.
 
+Se a porta 8080 já estiver ocupada no computador, use outra porta externa, por exemplo:
+
+```bash
+API_PORT=8081 docker compose up --build
+```
+
+Nesse caso, a API fica disponível em `http://localhost:8081`.
+
+Se a porta PostgreSQL 5432 também estiver ocupada, configure-a junto com a porta da API:
+
+```bash
+API_PORT=8081 DB_PORT=5433 docker compose up --build
+```
+
 As credenciais padrão do Compose são apenas para desenvolvimento local. Podem ser alteradas pelas variáveis `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. A aplicação lê conexão e credenciais por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`; não há senha fixa no `application.properties`.
 
 Para encerrar:

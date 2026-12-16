@@ -12,8 +12,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 @Service
 @Transactional
@@ -86,7 +86,7 @@ public class ChamadoService {
     }
 
     public ChamadoResponse assumir(Long id, Long tecnicoId) {
-        Chamado chamado = obterChamado(id);
+        Chamado chamado = obterChamadoParaAtualizar(id);
         exigirStatus(chamado, StatusChamado.ABERTO);
         Usuario tecnico = obterUsuario(tecnicoId);
         if (tecnico.getTipo() != TipoUsuario.TECNICO) {
@@ -100,9 +100,9 @@ public class ChamadoService {
     }
 
     public ChamadoResponse resolver(Long id, ResolucaoRequest request) {
-        Chamado chamado = obterChamado(id);
+        Chamado chamado = obterChamadoParaAtualizar(id);
         exigirStatus(chamado, StatusChamado.EM_ATENDIMENTO);
-        if (!chamado.getTecnico().getId().equals(request.tecnicoId())) {
+        if (chamado.getTecnico() == null || !chamado.getTecnico().getId().equals(request.tecnicoId())) {
             throw new RegraNegocioException("Somente o técnico atribuído pode resolver o chamado.");
         }
         chamado.resolver(request.solucao().trim());
@@ -110,7 +110,7 @@ public class ChamadoService {
     }
 
     public ChamadoResponse cancelar(Long id, Long solicitanteId) {
-        Chamado chamado = obterChamado(id);
+        Chamado chamado = obterChamadoParaAtualizar(id);
         exigirStatus(chamado, StatusChamado.ABERTO);
         if (!chamado.getSolicitante().getId().equals(solicitanteId)) {
             throw new RegraNegocioException("Somente o solicitante do chamado pode cancelá-lo.");
@@ -120,7 +120,7 @@ public class ChamadoService {
     }
 
     public ChamadoResponse adicionarInteracao(Long id, InteracaoRequest request) {
-        Chamado chamado = obterChamado(id);
+        Chamado chamado = obterChamadoParaAtualizar(id);
         if (chamado.getStatus() == StatusChamado.RESOLVIDO || chamado.getStatus() == StatusChamado.CANCELADO) {
             throw new RegraNegocioException("Chamados encerrados não aceitam novas interações.");
         }
@@ -149,6 +149,11 @@ public class ChamadoService {
 
     private Chamado obterChamado(Long id) {
         return chamados.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Chamado", id));
+    }
+
+    private Chamado obterChamadoParaAtualizar(Long id) {
+        return chamados.findByIdForUpdate(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Chamado", id));
     }
 
     private Usuario obterUsuario(Long id) {

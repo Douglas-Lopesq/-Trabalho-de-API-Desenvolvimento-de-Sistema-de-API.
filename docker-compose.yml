@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-chamados}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chamados_local}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -21,7 +21,7 @@ services:
       DB_USERNAME: ${POSTGRES_USER:-chamados}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-chamados_local}
     ports:
-      - "8080:8080"
+      - "${API_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
