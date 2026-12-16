@@ -1,6 +1,6 @@
 # Sistema de Chamados do IFRN
 
-API REST individual para registrar e acompanhar solicitações de suporte. A aplicação usa Java 21, Spring Boot 4, Spring Data JPA, PostgreSQL e Flyway, em camadas de controller, service, repository e model.
+API REST individual para registrar e acompanhar solicitações de suporte. A aplicação usa Java 25 (LTS), Spring Boot 4, Spring Data JPA, PostgreSQL e Flyway, em camadas de controller, service, repository e model.
 
 ## Executar com Docker
 
@@ -42,7 +42,7 @@ docker compose down --volumes
 
 ## Desenvolvimento local
 
-Com Java 21, Maven e PostgreSQL disponíveis, configure `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`, depois execute:
+Com Java 25, Maven e PostgreSQL disponíveis, configure `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`, depois execute:
 
 ```bash
 mvn spring-boot:run
