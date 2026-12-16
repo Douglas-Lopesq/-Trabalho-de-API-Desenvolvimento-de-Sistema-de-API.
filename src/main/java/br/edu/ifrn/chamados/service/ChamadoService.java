@@ -51,13 +51,29 @@ public class ChamadoService {
                                         Long categoriaId, Long solicitanteId, Long tecnicoId,
                                         LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
         validarPeriodo(dataInicio, dataFim);
+        Usuario autenticado = usuarioAutenticado();
+        Long setorFiltrado = setorId;
+        Long solicitanteFiltrado = solicitanteId;
+        if (autenticado != null && autenticado.getTipo() == TipoUsuario.SOLICITANTE) {
+            if (solicitanteFiltrado != null && !solicitanteFiltrado.equals(autenticado.getId())) {
+                throw new org.springframework.security.access.AccessDeniedException("Solicitante não pode listar chamados de outro usuário.");
+            }
+            solicitanteFiltrado = autenticado.getId();
+        } else if (autenticado != null && autenticado.getTipo() == TipoUsuario.TECNICO) {
+            if (setorFiltrado != null && !setorFiltrado.equals(autenticado.getSetor().getId())) {
+                throw new org.springframework.security.access.AccessDeniedException("Técnico não pode listar chamados de outro setor.");
+            }
+            setorFiltrado = autenticado.getSetor().getId();
+        }
+        Long setorFinal = setorFiltrado;
+        Long solicitanteFinal = solicitanteFiltrado;
         Specification<Chamado> spec = (root, query, cb) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (prioridade != null) predicates.add(cb.equal(root.get("prioridade"), prioridade));
-            if (setorId != null) predicates.add(cb.equal(root.get("categoria").get("setor").get("id"), setorId));
+            if (setorFinal != null) predicates.add(cb.equal(root.get("categoria").get("setor").get("id"), setorFinal));
             if (categoriaId != null) predicates.add(cb.equal(root.get("categoria").get("id"), categoriaId));
-            if (solicitanteId != null) predicates.add(cb.equal(root.get("solicitante").get("id"), solicitanteId));
+            if (solicitanteFinal != null) predicates.add(cb.equal(root.get("solicitante").get("id"), solicitanteFinal));
             if (tecnicoId != null) predicates.add(cb.equal(root.get("tecnico").get("id"), tecnicoId));
             if (dataInicio != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("dataAbertura"), dataInicio.atStartOfDay()));
@@ -76,11 +92,11 @@ public class ChamadoService {
         Usuario autenticado = usuarioAutenticado();
         if (autenticado != null && autenticado.getTipo() == TipoUsuario.SOLICITANTE
                 && !chamado.getSolicitante().getId().equals(autenticado.getId())) {
-            throw new RegraNegocioException("Solicitante não pode consultar chamado de outro usuário.");
+            throw new org.springframework.security.access.AccessDeniedException("Solicitante não pode consultar chamado de outro usuário.");
         }
         if (autenticado != null && autenticado.getTipo() == TipoUsuario.TECNICO
                 && !chamado.getCategoria().getSetor().getId().equals(autenticado.getSetor().getId())) {
-            throw new RegraNegocioException("Técnico não pode consultar chamado de outro setor.");
+            throw new org.springframework.security.access.AccessDeniedException("Técnico não pode consultar chamado de outro setor.");
         }
         return chamadoMapper.toResponse(chamado);
     }
@@ -88,12 +104,28 @@ public class ChamadoService {
     @Transactional(readOnly = true)
     public Page<ChamadoResponse> listarPorUsuario(Long usuarioId, StatusChamado status, Pageable pageable) {
         Usuario usuario = obterUsuario(usuarioId);
+        Usuario autenticado = usuarioAutenticado();
+
+        if (autenticado != null && autenticado.getTipo() == TipoUsuario.SOLICITANTE
+                && !autenticado.getId().equals(usuarioId)) {
+            throw new org.springframework.security.access.AccessDeniedException("Solicitante não pode listar chamados de outro usuário.");
+        }
+        if (autenticado != null && autenticado.getTipo() == TipoUsuario.TECNICO
+                && (!usuarioId.equals(autenticado.getId())
+                || usuario.getTipo() != TipoUsuario.TECNICO)) {
+            throw new org.springframework.security.access.AccessDeniedException("Técnico não pode listar chamados fora do próprio perfil.");
+        }
+
         Specification<Chamado> spec = (root, query, cb) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
             if (usuario.getTipo() == TipoUsuario.SOLICITANTE) {
                 predicates.add(cb.equal(root.get("solicitante").get("id"), usuarioId));
             } else if (usuario.getTipo() == TipoUsuario.TECNICO) {
-                predicates.add(cb.equal(root.get("categoria").get("setor").get("id"), usuario.getSetor().getId()));
+                predicates.add(cb.equal(root.get("tecnico").get("id"), usuarioId));
+                if (autenticado != null && autenticado.getTipo() == TipoUsuario.TECNICO) {
+                    predicates.add(cb.equal(root.get("categoria").get("setor").get("id"),
+                            autenticado.getSetor().getId()));
+                }
             }
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));

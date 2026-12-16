@@ -56,7 +56,7 @@ mvn test
 
 ## Dados iniciais
 
-As migrations inserem os setores COTIC e MANUT, quatro categorias e quatro usuários para facilitar a avaliação:
+As migrations inserem os setores COTIC e MANUT, quatro categorias e cinco usuários para facilitar a avaliação:
 
 | ID | Nome | Tipo | Setor |
 |---:|---|---|---|
@@ -64,34 +64,13 @@ As migrations inserem os setores COTIC e MANUT, quatro categorias e quatro usuá
 | 2 | Bruno Solicitante | SOLICITANTE | — |
 | 3 | Carla Tecnica | TECNICO | COTIC |
 | 4 | Diego Tecnico | TECNICO | MANUT |
+| 5 | Administrador | ADMIN | — |
 
-Use, por exemplo, `solicitanteId: 1`, `tecnicoId: 3` e `categoriaId: 1` para abrir e assumir um chamado. Os dados não representam contas autenticadas: o usuário de cada ação é informado no corpo da requisição, conforme o escopo do projeto.
+Use, por exemplo, `solicitanteId: 1`, `tecnicoId: 3` e `categoriaId: 1` para abrir e assumir um chamado. Os IDs continuam utilizados nos corpos das operações, mas o usuário autorizado é confirmado pelo token JWT da requisição.
 
 ## Endpoints
 
-| Recurso | Operações |
-|---|---|
-| `/setores` | `POST`, `GET` paginado, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| `/categorias` | `POST`, `GET` paginado, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| `/setores/{id}/categorias` | `GET` paginado das categorias do setor |
-| `/usuarios` | `POST`, `GET` paginado, `GET /{id}`, `PUT /{id}` |
-| `/usuarios/{id}/chamados` | `GET` paginado dos chamados abertos pelo solicitante ou atribuídos ao técnico |
-| `/chamados` | `POST`, `GET` paginado e filtrado |
-| `/chamados/{id}` | `GET` com o histórico de interações |
-| `/chamados/{id}/assumir` | `PATCH`, corpo com `tecnicoId` |
-| `/chamados/{id}/resolver` | `PATCH`, corpo com `tecnicoId` e `solucao` |
-| `/chamados/{id}/cancelar` | `PATCH`, corpo com `solicitanteId` |
-| `/chamados/{id}/interacoes` | `POST`, corpo com `autorId` e `texto` |
-
-Listagens aceitam `page` (inicia em 0), `size` (padrão 10, máximo 50) e `sort` (por exemplo, `dataAbertura,desc`). Quando houver filtros, eles podem ser combinados:
-
-```text
-GET /chamados?status=ABERTO&setorId=1&prioridade=ALTA&page=0&size=10&sort=dataAbertura,desc
-GET /categorias?nome=rede&setorId=1
-GET /usuarios?tipo=TECNICO&setorId=1
-```
-
-Os filtros de chamado incluem `status`, `prioridade`, `setorId`, `categoriaId`, `solicitanteId`, `tecnicoId`, `dataInicio` e `dataFim` (datas no formato `AAAA-MM-DD`). Filtros de nome são buscas parciais que ignoram maiúsculas e minúsculas. Respostas paginadas incluem `itens`, `pagina`, `tamanho`, `totalElementos` e `totalPaginas`.
+A matriz completa de perfis por endpoint está na seção `Regras de acesso`.
 
 ## Regras de negócio
 
@@ -142,3 +121,7 @@ Endpoints sem token retornam `401`. Usuários autenticados sem permissão recebe
 ## Exemplos
 
 Veja [`requests.http`](./requests.http) para uma coleção executável com os principais fluxos da API.
+
+## Regras de acesso
+
+A matriz completa de perfis por endpoint está na seção `Regras de acesso`.

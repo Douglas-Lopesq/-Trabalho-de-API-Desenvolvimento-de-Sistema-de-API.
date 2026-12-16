@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -75,6 +76,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiError> credenciaisInvalidas(BadCredentialsException ex, HttpServletRequest request) {
         return erro(HttpStatus.UNAUTHORIZED, "Credenciais inválidas.", request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> acessoNegado(AccessDeniedException ex, HttpServletRequest request) {
+        return erro(HttpStatus.FORBIDDEN,
+                ex.getMessage() == null || ex.getMessage().isBlank()
+                        ? "Usuário autenticado sem permissão." : ex.getMessage(), request);
     }
 
     private ResponseEntity<ApiError> erro(HttpStatus status, String mensagem, HttpServletRequest request) {
