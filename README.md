@@ -40,7 +40,7 @@ Para apagar também os dados persistidos, remova o volume explicitamente:
 docker compose down --volumes
 ```
 
-Para um passo a passo do fluxo autenticado — login, abertura, assunção, interação, resolução e exemplos de `401`/`403` — consulte o [roteiro Docker Compose](./ROTEIRO_DOCKER_COMPOSE.md).
+Para executar automaticamente o fluxo de login, abertura, assunção, interação, resolução e testes de `401`/`403`, use [scripts/demo-fluxo-chamado.sh](./scripts/demo-fluxo-chamado.sh). O passo a passo está no [roteiro Docker Compose](./ROTEIRO_DOCKER_COMPOSE.md).
 
 ## Desenvolvimento local
 
