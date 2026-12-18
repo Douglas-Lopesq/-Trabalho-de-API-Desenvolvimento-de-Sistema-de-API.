@@ -11,6 +11,7 @@ import br.edu.ifrn.chamados.service.ChamadoService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
@@ -27,11 +28,13 @@ public class UsuarioController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
     public UsuarioResponse criar(@Valid @RequestBody UsuarioRequest request) {
         return service.criar(request);
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public PaginaResponse<UsuarioResponse> listar(
             @RequestParam(required = false) String nome,
             @RequestParam(required = false) TipoUsuario tipo,
@@ -45,16 +48,19 @@ public class UsuarioController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public UsuarioResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public UsuarioResponse atualizar(@PathVariable Long id, @Valid @RequestBody UsuarioRequest request) {
         return service.atualizar(id, request);
     }
 
     @GetMapping("/{id}/chamados")
+    @PreAuthorize("hasAnyRole('ADMIN','SOLICITANTE','TECNICO')")
     public PaginaResponse<ChamadoResponse> listarChamados(
             @PathVariable Long id,
             @RequestParam(required = false) br.edu.ifrn.chamados.model.StatusChamado status,

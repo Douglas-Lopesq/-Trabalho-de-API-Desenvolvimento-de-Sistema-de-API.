@@ -15,7 +15,7 @@ public class Setor {
     @Column(nullable = false, unique = true, length = 20)
     private String sigla;
 
-    protected Setor() {
+    public Setor() {
     }
 
     public Setor(String nome, String sigla) {

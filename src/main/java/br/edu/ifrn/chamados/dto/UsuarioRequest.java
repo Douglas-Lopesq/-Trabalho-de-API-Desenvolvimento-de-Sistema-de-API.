@@ -11,6 +11,11 @@ public record UsuarioRequest(
         @NotBlank @Email @Size(max = 254) String email,
         @NotBlank @Size(max = 40) String matricula,
         @NotNull TipoUsuario tipo,
-        Long setorId
+        Long setorId,
+        @Size(min = 6, max = 100) String senha,
+        Boolean ativo
 ) {
+    public UsuarioRequest(String nome, String email, String matricula, TipoUsuario tipo, Long setorId) {
+        this(nome, email, matricula, tipo, setorId, null, true);
+    }
 }

@@ -1,5 +1,43 @@
 @baseUrl = http://localhost:8080
 
+### Registrar solicitante público
+POST {{baseUrl}}/auth/registrar
+Content-Type: application/json
+
+{
+  "nome": "Novo Solicitante",
+  "email": "novo.solicitante@ifrn.edu.br",
+  "matricula": "20260010",
+  "senha": "Senha@123"
+}
+
+### Login administrador
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@ifrn.edu.br",
+  "senha": "Admin@123"
+}
+
+### Login solicitante inicial
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "ana.solicitante@ifrn.edu.br",
+  "senha": "Senha@123"
+}
+
+### Login técnico inicial
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "carla.tecnica@ifrn.edu.br",
+  "senha": "Senha@123"
+}
+
 ### Setores
 POST {{baseUrl}}/setores
 Content-Type: application/json

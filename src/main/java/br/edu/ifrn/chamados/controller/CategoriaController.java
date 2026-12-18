@@ -8,11 +8,13 @@ import br.edu.ifrn.chamados.service.CategoriaService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
 @RestController
 @RequestMapping("/categorias")
+@PreAuthorize("hasRole('ADMIN')")
 public class CategoriaController {
     private final CategoriaService service;
 

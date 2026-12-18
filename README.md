@@ -12,6 +12,20 @@ docker compose up --build
 
 Após a inicialização, a API responde em `http://localhost:8080`. O PostgreSQL e a aplicação são iniciados juntos, e as migrations criam o esquema e os dados iniciais. Os dados do banco permanecem no volume `postgres_data`.
 
+Se a porta 8080 já estiver ocupada no computador, use outra porta externa, por exemplo:
+
+```bash
+API_PORT=8081 docker compose up --build
+```
+
+Nesse caso, a API fica disponível em `http://localhost:8081`.
+
+Se a porta PostgreSQL 5432 também estiver ocupada, configure-a junto com a porta da API:
+
+```bash
+API_PORT=8081 DB_PORT=5433 docker compose up --build
+```
+
 As credenciais padrão do Compose são apenas para desenvolvimento local. Podem ser alteradas pelas variáveis `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. A aplicação lê conexão e credenciais por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`; não há senha fixa no `application.properties`.
 
 Para encerrar:
@@ -28,7 +42,7 @@ docker compose down --volumes
 
 ## Desenvolvimento local
 
-Com Java 21, Maven e PostgreSQL disponíveis, configure `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`, depois execute:
+Com Java 21, Maven e PostgreSQL disponíveis, configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET`, depois execute. A chave JWT deve ter pelo menos 32 bytes para o algoritmo HMAC usado pela aplicação; em desenvolvimento, gere uma chave temporária com `export JWT_SECRET="$(openssl rand -base64 32)"`.
 
 ```bash
 mvn spring-boot:run
@@ -40,9 +54,27 @@ Os testes podem ser executados com:
 mvn test
 ```
 
+## Teste do fluxo completo
+
+O script [`test-flow.ps1`](./test-flow.ps1) sobe a API com Docker Compose e valida o fluxo
+login → abertura de chamado → técnico assume → interação → encerramento. Ele também verifica
+o acesso sem token, esperando HTTP `401` ou `403`.
+
+Execute no PowerShell:
+
+```powershell
+.\test-flow.ps1
+```
+
+Para usar outra porta ou remover os containers ao final:
+
+```powershell
+.\test-flow.ps1 -ApiPort 8081 -DownAfter
+```
+
 ## Dados iniciais
 
-As migrations inserem os setores COTIC e MANUT, quatro categorias e quatro usuários para facilitar a avaliação:
+As migrations inserem os setores COTIC e MANUT, quatro categorias e cinco usuários para facilitar a avaliação:
 
 | ID | Nome | Tipo | Setor |
 |---:|---|---|---|
@@ -50,34 +82,13 @@ As migrations inserem os setores COTIC e MANUT, quatro categorias e quatro usuá
 | 2 | Bruno Solicitante | SOLICITANTE | — |
 | 3 | Carla Tecnica | TECNICO | COTIC |
 | 4 | Diego Tecnico | TECNICO | MANUT |
+| 5 | Administrador | ADMIN | — |
 
-Use, por exemplo, `solicitanteId: 1`, `tecnicoId: 3` e `categoriaId: 1` para abrir e assumir um chamado. Os dados não representam contas autenticadas: o usuário de cada ação é informado no corpo da requisição, conforme o escopo do projeto.
+Use, por exemplo, `solicitanteId: 1`, `tecnicoId: 3` e `categoriaId: 1` para abrir e assumir um chamado. Os IDs continuam utilizados nos corpos das operações, mas o usuário autorizado é confirmado pelo token JWT da requisição.
 
 ## Endpoints
 
-| Recurso | Operações |
-|---|---|
-| `/setores` | `POST`, `GET` paginado, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| `/categorias` | `POST`, `GET` paginado, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| `/setores/{id}/categorias` | `GET` paginado das categorias do setor |
-| `/usuarios` | `POST`, `GET` paginado, `GET /{id}`, `PUT /{id}` |
-| `/usuarios/{id}/chamados` | `GET` paginado dos chamados abertos pelo solicitante ou atribuídos ao técnico |
-| `/chamados` | `POST`, `GET` paginado e filtrado |
-| `/chamados/{id}` | `GET` com o histórico de interações |
-| `/chamados/{id}/assumir` | `PATCH`, corpo com `tecnicoId` |
-| `/chamados/{id}/resolver` | `PATCH`, corpo com `tecnicoId` e `solucao` |
-| `/chamados/{id}/cancelar` | `PATCH`, corpo com `solicitanteId` |
-| `/chamados/{id}/interacoes` | `POST`, corpo com `autorId` e `texto` |
-
-Listagens aceitam `page` (inicia em 0), `size` (padrão 10, máximo 50) e `sort` (por exemplo, `dataAbertura,desc`). Quando houver filtros, eles podem ser combinados:
-
-```text
-GET /chamados?status=ABERTO&setorId=1&prioridade=ALTA&page=0&size=10&sort=dataAbertura,desc
-GET /categorias?nome=rede&setorId=1
-GET /usuarios?tipo=TECNICO&setorId=1
-```
-
-Os filtros de chamado incluem `status`, `prioridade`, `setorId`, `categoriaId`, `solicitanteId`, `tecnicoId`, `dataInicio` e `dataFim` (datas no formato `AAAA-MM-DD`). Filtros de nome são buscas parciais que ignoram maiúsculas e minúsculas. Respostas paginadas incluem `itens`, `pagina`, `tamanho`, `totalElementos` e `totalPaginas`.
+A matriz completa de perfis por endpoint está na seção `Regras de acesso`.
 
 ## Regras de negócio
 
@@ -97,6 +108,48 @@ O Flyway registra migrations aplicadas em `flyway_schema_history` e valida seus 
 
 `ddl-auto=update` não é usado em produção porque delega alterações de esquema ao ORM, sem um histórico explícito, reproduzível e revisável, além de dificultar a evolução segura entre ambientes.
 
+## Autenticação da versão 2
+
+O banco inicial contém um administrador:
+
+- Email: `admin@ifrn.edu.br`
+- Senha: `Admin@123`
+
+Os solicitantes podem usar:
+
+- `POST /auth/registrar` para criar uma conta com perfil SOLICITANTE.
+- `POST /auth/login` com email e senha para receber um token JWT.
+
+Envie o token em todas as demais requisições:
+
+```text
+Authorization: Bearer <token>
+```
+
+A chave JWT e o tempo de expiração podem ser definidos pelas variáveis `JWT_SECRET` e `JWT_EXPIRATION_MS`.
+
+## Perfis e autorização
+
+- `ADMIN`: administra setores, categorias e usuários/técnicos e lista todos os chamados.
+- `SOLICITANTE`: abre chamados próprios, consulta seus chamados e registra interações próprias.
+- `TECNICO`: lista chamados do próprio setor, assume chamados, registra interações e resolve chamados atribuídos.
+
+Endpoints sem token retornam `401`. Usuários autenticados sem permissão recebem `403`.
+
 ## Exemplos
 
 Veja [`requests.http`](./requests.http) para uma coleção executável com os principais fluxos da API.
+
+## OpenAPI e Swagger
+
+A especificação [`openapi.yaml`](./openapi.yaml) contém a coleção completa de endpoints, schemas,
+exemplos de requisição e autenticação JWT. Importe o arquivo no
+[Swagger Editor](https://editor.swagger.io/) ou configure-o em uma instância do Swagger UI.
+
+No Swagger UI, execute primeiro `POST /auth/login`, copie o campo `token`, clique em
+`Authorize` e informe somente o token. Depois disso, os endpoints protegidos podem ser
+executados pelo botão `Try it out`.
+
+## Regras de acesso
+
+A matriz completa de perfis por endpoint está na seção `Regras de acesso`.

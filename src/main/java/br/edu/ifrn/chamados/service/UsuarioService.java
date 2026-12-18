@@ -4,6 +4,7 @@ import br.edu.ifrn.chamados.dto.UsuarioRequest;
 import br.edu.ifrn.chamados.dto.UsuarioResponse;
 import br.edu.ifrn.chamados.exception.RecursoNaoEncontradoException;
 import br.edu.ifrn.chamados.exception.RegraNegocioException;
+import br.edu.ifrn.chamados.mapper.UsuarioMapper;
 import br.edu.ifrn.chamados.model.Setor;
 import br.edu.ifrn.chamados.model.TipoUsuario;
 import br.edu.ifrn.chamados.model.Usuario;
@@ -11,6 +12,7 @@ import br.edu.ifrn.chamados.repository.UsuarioRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,10 +21,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final SetorService setorService;
+    private final UsuarioMapper usuarioMapper;
+    private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarios, SetorService setorService) {
+    public UsuarioService(UsuarioRepository usuarios, SetorService setorService,
+                          UsuarioMapper usuarioMapper, PasswordEncoder passwordEncoder) {
         this.usuarios = usuarios;
         this.setorService = setorService;
+        this.usuarioMapper = usuarioMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -36,28 +43,39 @@ public class UsuarioService {
             if (setorId != null) predicates.add(cb.equal(root.get("setor").get("id"), setorId));
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
-        return usuarios.findAll(spec, pageable).map(UsuarioService::resposta);
+        return usuarios.findAll(spec, pageable).map(usuarioMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public UsuarioResponse buscar(Long id) {
-        return resposta(obter(id));
+        return usuarioMapper.toResponse(obter(id));
     }
 
     public UsuarioResponse criar(UsuarioRequest request) {
         Setor setor = validarSetor(request.tipo(), request.setorId());
         validarUnicos(request.email(), request.matricula(), null);
-        return resposta(usuarios.save(new Usuario(request.nome().trim(), request.email().trim(),
-                request.matricula().trim(), request.tipo(), setor)));
+        if (request.senha() == null || request.senha().isBlank()) {
+            throw new IllegalArgumentException("senha é obrigatória.");
+        }
+        boolean ativo = request.ativo() == null || request.ativo();
+        Usuario usuario = usuarioMapper.toEntity(request);
+        usuario.atualizar(request.nome().trim(), request.email().trim(), request.matricula().trim(),
+                request.tipo(), setor, passwordEncoder.encode(request.senha()), ativo);
+        return usuarioMapper.toResponse(usuarios.save(usuario));
     }
 
     public UsuarioResponse atualizar(Long id, UsuarioRequest request) {
         Usuario usuario = obter(id);
         Setor setor = validarSetor(request.tipo(), request.setorId());
         validarUnicos(request.email(), request.matricula(), id);
+        usuarioMapper.updateEntity(request, usuario);
+        String senha = request.senha() == null || request.senha().isBlank()
+                ? usuario.getPassword()
+                : passwordEncoder.encode(request.senha());
+        boolean ativo = request.ativo() == null ? usuario.isAtivo() : request.ativo();
         usuario.atualizar(request.nome().trim(), request.email().trim(), request.matricula().trim(),
-                request.tipo(), setor);
-        return resposta(usuarios.save(usuario));
+                request.tipo(), setor, senha, ativo);
+        return usuarioMapper.toResponse(usuarios.save(usuario));
     }
 
     public Usuario obter(Long id) {
@@ -68,8 +86,8 @@ public class UsuarioService {
         if (tipo == TipoUsuario.TECNICO && setorId == null) {
             throw new RegraNegocioException("Técnicos devem pertencer a um setor.");
         }
-        if (tipo == TipoUsuario.SOLICITANTE && setorId != null) {
-            throw new RegraNegocioException("Solicitantes não devem estar vinculados a um setor.");
+        if ((tipo == TipoUsuario.ADMIN || tipo == TipoUsuario.SOLICITANTE) && setorId != null) {
+            throw new RegraNegocioException(tipo + " não deve estar vinculado a um setor.");
         }
         return setorId == null ? null : setorService.obter(setorId);
     }
@@ -84,11 +102,5 @@ public class UsuarioService {
                 ? usuarios.existsByMatriculaIgnoreCase(matricula.trim())
                 : usuarios.existsByMatriculaIgnoreCaseAndIdNot(matricula.trim(), id);
         if (matriculaDuplicada) throw new RegraNegocioException("Já existe um usuário com esta matrícula.");
-    }
-
-    private static UsuarioResponse resposta(Usuario usuario) {
-        return new UsuarioResponse(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getMatricula(),
-                usuario.getTipo(), usuario.getSetor() == null ? null : usuario.getSetor().getId(),
-                usuario.getSetor() == null ? null : usuario.getSetor().getNome());
     }
 }
