@@ -1,0 +1,473 @@
+openapi: 3.0.3
+info:
+  title: Sistema de Chamados do IFRN
+  description: API REST para registro e acompanhamento de solicitações de suporte.
+  version: 2.0.0
+  contact:
+    name: IFRN
+servers:
+  - url: http://localhost:8080
+    description: Desenvolvimento local (porta padrão)
+  - url: http://localhost:8081
+    description: Desenvolvimento local (porta alternativa)
+tags:
+  - name: Autenticação
+  - name: Setores
+  - name: Categorias
+  - name: Usuários
+  - name: Chamados
+paths:
+  /auth/registrar:
+    post:
+      tags: [Autenticação]
+      summary: Registra um novo solicitante
+      operationId: registrar
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrarRequest' }
+            example:
+              nome: Novo Solicitante
+              email: novo.solicitante@ifrn.edu.br
+              matricula: '20260010'
+              senha: Senha@123
+      responses:
+        '201':
+          description: Solicitante registrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsuarioResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Obtém um token JWT
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            examples:
+              admin:
+                value: { email: admin@ifrn.edu.br, senha: Admin@123 }
+              solicitante:
+                value: { email: ana.solicitante@ifrn.edu.br, senha: Senha@123 }
+              tecnico:
+                value: { email: carla.tecnica@ifrn.edu.br, senha: Senha@123 }
+      responses:
+        '200':
+          description: Login realizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /setores:
+    post:
+      tags: [Setores]
+      summary: Cria um setor (ADMIN)
+      operationId: criarSetor
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetorRequest' }
+            example: { nome: Biblioteca, sigla: BIB }
+      responses:
+        '201':
+          description: Setor criado
+          content: { application/json: { schema: { $ref: '#/components/schemas/SetorResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      tags: [Setores]
+      summary: Lista setores (ADMIN)
+      operationId: listarSetores
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/nome' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sortSetor' }
+      responses:
+        '200': { description: Página de setores, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaSetor' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /setores/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Setores]
+      summary: Busca um setor (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Setor, content: { application/json: { schema: { $ref: '#/components/schemas/SetorResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Setores]
+      summary: Atualiza um setor (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SetorRequest' }, example: { nome: Tecnologia da Informação, sigla: COTIC } } }
+      responses:
+        '200': { description: Setor atualizado, content: { application/json: { schema: { $ref: '#/components/schemas/SetorResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Setores]
+      summary: Exclui um setor (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Setor excluído }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /setores/{setorId}/categorias:
+    parameters: [{ $ref: '#/components/parameters/setorId' }]
+    get:
+      tags: [Categorias]
+      summary: Lista categorias de um setor
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sortCategoria' }
+      responses:
+        '200': { description: Página de categorias, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaCategoria' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /categorias:
+    post:
+      tags: [Categorias]
+      summary: Cria uma categoria (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CategoriaRequest' }, example: { nome: Impressoras, descricao: Suporte para impressoras e scanners., setorId: 1 } } }
+      responses:
+        '201': { description: Categoria criada, content: { application/json: { schema: { $ref: '#/components/schemas/CategoriaResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      tags: [Categorias]
+      summary: Lista categorias (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/nome' }
+        - { $ref: '#/components/parameters/setorIdQuery' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sortCategoria' }
+      responses:
+        '200': { description: Página de categorias, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaCategoria' } } } }
+  /categorias/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Categorias]
+      summary: Busca uma categoria (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Categoria, content: { application/json: { schema: { $ref: '#/components/schemas/CategoriaResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Categorias]
+      summary: Atualiza uma categoria (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CategoriaRequest' }, example: { nome: Computadores e projetores, descricao: Suporte a computadores e projetores., setorId: 1 } } }
+      responses:
+        '200': { description: Categoria atualizada, content: { application/json: { schema: { $ref: '#/components/schemas/CategoriaResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Categorias]
+      summary: Exclui uma categoria (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Categoria excluída }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /usuarios:
+    post:
+      tags: [Usuários]
+      summary: Cria um usuário (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UsuarioRequest' }, example: { nome: Elisa Solicitante, email: elisa@ifrn.edu.br, matricula: '20260005', tipo: SOLICITANTE } } }
+      responses:
+        '201': { description: Usuário criado, content: { application/json: { schema: { $ref: '#/components/schemas/UsuarioResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    get:
+      tags: [Usuários]
+      summary: Lista usuários (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/nome' }
+        - { $ref: '#/components/parameters/tipo' }
+        - { $ref: '#/components/parameters/setorIdQuery' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sortUsuario' }
+      responses:
+        '200': { description: Página de usuários, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaUsuario' } } } }
+  /usuarios/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Usuários]
+      summary: Busca um usuário (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Usuário, content: { application/json: { schema: { $ref: '#/components/schemas/UsuarioResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Usuários]
+      summary: Atualiza um usuário (ADMIN)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UsuarioRequest' }, example: { nome: Ana Solicitante, email: ana.solicitante@ifrn.edu.br, matricula: '20260001', tipo: SOLICITANTE } } }
+      responses:
+        '200': { description: Usuário atualizado, content: { application/json: { schema: { $ref: '#/components/schemas/UsuarioResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /usuarios/{id}/chamados:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Usuários]
+      summary: Lista chamados de um usuário
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sortChamado' }
+      responses:
+        '200': { description: Página de chamados, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaChamado' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /chamados:
+    post:
+      tags: [Chamados]
+      summary: Abre um chamado (SOLICITANTE)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChamadoRequest' }, example: { titulo: Projetor sem imagem, descricao: O projetor liga mas não exibe imagem., local: Bloco A sala 10, prioridade: ALTA, categoriaId: 1, solicitanteId: 1 } } }
+      responses:
+        '201': { description: Chamado aberto, content: { application/json: { schema: { $ref: '#/components/schemas/ChamadoResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      tags: [Chamados]
+      summary: Lista chamados conforme o perfil autenticado
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/prioridade' }
+        - { $ref: '#/components/parameters/setorIdQuery' }
+        - { $ref: '#/components/parameters/categoriaId' }
+        - { $ref: '#/components/parameters/solicitanteId' }
+        - { $ref: '#/components/parameters/tecnicoId' }
+        - { $ref: '#/components/parameters/dataInicio' }
+        - { $ref: '#/components/parameters/dataFim' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/size' }
+        - { $ref: '#/components/parameters/sortChamado' }
+      responses:
+        '200': { description: Página de chamados, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaChamado' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /chamados/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Chamados]
+      summary: Consulta um chamado
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Chamado, content: { application/json: { schema: { $ref: '#/components/schemas/ChamadoResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /chamados/{id}/assumir:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Chamados]
+      summary: Assume um chamado (TECNICO)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AssumirChamadoRequest' }, example: { tecnicoId: 3 } } }
+      responses:
+        '200': { description: Chamado assumido, content: { application/json: { schema: { $ref: '#/components/schemas/ChamadoResponse' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /chamados/{id}/interacoes:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Chamados]
+      summary: Adiciona uma interação (SOLICITANTE ou TECNICO)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InteracaoRequest' }, example: { texto: Iniciei a verificação do equipamento., autorId: 3 } } }
+      responses:
+        '201': { description: Interação registrada, content: { application/json: { schema: { $ref: '#/components/schemas/ChamadoResponse' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /chamados/{id}/resolver:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Chamados]
+      summary: Resolve um chamado (TECNICO atribuído)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ResolucaoRequest' }, example: { tecnicoId: 3, solucao: Cabo HDMI substituído e imagem restaurada. } } }
+      responses:
+        '200': { description: Chamado resolvido, content: { application/json: { schema: { $ref: '#/components/schemas/ChamadoResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /chamados/{id}/cancelar:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Chamados]
+      summary: Cancela um chamado aberto (SOLICITANTE original)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CancelarChamadoRequest' }, example: { solicitanteId: 1 } } }
+      responses:
+        '200': { description: Chamado cancelado, content: { application/json: { schema: { $ref: '#/components/schemas/ChamadoResponse' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Use o token retornado por POST /auth/login, sem o prefixo Bearer.
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    setorId: { name: setorId, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    nome: { name: nome, in: query, schema: { type: string } }
+    page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    size: { name: size, in: query, schema: { type: integer, minimum: 1, default: 10 } }
+    sortSetor: { name: sort, in: query, schema: { type: string, default: 'id,asc', example: 'nome,asc' } }
+    sortCategoria: { name: sort, in: query, schema: { type: string, default: 'id,asc', example: 'nome,asc' } }
+    sortUsuario: { name: sort, in: query, schema: { type: string, default: 'id,asc', example: 'nome,asc' } }
+    sortChamado: { name: sort, in: query, schema: { type: string, default: 'dataAbertura,desc', example: 'dataAbertura,desc' } }
+    setorIdQuery: { name: setorId, in: query, schema: { type: integer, format: int64 } }
+    categoriaId: { name: categoriaId, in: query, schema: { type: integer, format: int64 } }
+    solicitanteId: { name: solicitanteId, in: query, schema: { type: integer, format: int64 } }
+    tecnicoId: { name: tecnicoId, in: query, schema: { type: integer, format: int64 } }
+    tipo: { name: tipo, in: query, schema: { $ref: '#/components/schemas/TipoUsuario' } }
+    status: { name: status, in: query, schema: { $ref: '#/components/schemas/StatusChamado' } }
+    prioridade: { name: prioridade, in: query, schema: { $ref: '#/components/schemas/Prioridade' } }
+    dataInicio: { name: dataInicio, in: query, schema: { type: string, format: date, example: '2026-01-01' } }
+    dataFim: { name: dataFim, in: query, schema: { type: string, format: date, example: '2026-12-31' } }
+  responses:
+    BadRequest:
+      description: Dados inválidos
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Unauthorized:
+      description: Token ausente ou inválido
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Forbidden:
+      description: Usuário sem permissão
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    NotFound:
+      description: Recurso não encontrado
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Conflict:
+      description: Regra de negócio violada
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+  schemas:
+    TipoUsuario: { type: string, enum: [ADMIN, SOLICITANTE, TECNICO] }
+    Prioridade: { type: string, enum: [BAIXA, MEDIA, ALTA], default: MEDIA }
+    StatusChamado: { type: string, enum: [ABERTO, EM_ATENDIMENTO, RESOLVIDO, CANCELADO] }
+    LoginRequest:
+      type: object
+      required: [email, senha]
+      properties: { email: { type: string, format: email }, senha: { type: string, format: password } }
+    LoginResponse:
+      type: object
+      properties: { token: { type: string }, tipo: { type: string, example: Bearer }, expiraEmMs: { type: integer, format: int64, example: 3600000 } }
+    RegistrarRequest:
+      type: object
+      required: [nome, email, matricula, senha]
+      properties: { nome: { type: string, maxLength: 160 }, email: { type: string, format: email, maxLength: 254 }, matricula: { type: string, maxLength: 40 }, senha: { type: string, format: password, minLength: 6, maxLength: 100 } }
+    SetorRequest:
+      type: object
+      required: [nome, sigla]
+      properties: { nome: { type: string, maxLength: 120 }, sigla: { type: string, maxLength: 20 } }
+    SetorResponse:
+      type: object
+      properties: { id: { type: integer, format: int64 }, nome: { type: string }, sigla: { type: string } }
+    CategoriaRequest:
+      type: object
+      required: [nome, descricao, setorId]
+      properties: { nome: { type: string, maxLength: 120 }, descricao: { type: string, maxLength: 500 }, setorId: { type: integer, format: int64 } }
+    CategoriaResponse:
+      type: object
+      properties: { id: { type: integer, format: int64 }, nome: { type: string }, descricao: { type: string }, setorId: { type: integer, format: int64 }, setorNome: { type: string } }
+    UsuarioRequest:
+      type: object
+      required: [nome, email, matricula, tipo]
+      properties: { nome: { type: string, maxLength: 160 }, email: { type: string, format: email, maxLength: 254 }, matricula: { type: string, maxLength: 40 }, tipo: { $ref: '#/components/schemas/TipoUsuario' }, setorId: { type: integer, format: int64, nullable: true }, senha: { type: string, format: password, minLength: 6, maxLength: 100, nullable: true }, ativo: { type: boolean, default: true } }
+    UsuarioResponse:
+      type: object
+      properties: { id: { type: integer, format: int64 }, nome: { type: string }, email: { type: string, format: email }, matricula: { type: string }, tipo: { $ref: '#/components/schemas/TipoUsuario' }, setorId: { type: integer, format: int64, nullable: true }, setorNome: { type: string, nullable: true }, ativo: { type: boolean } }
+    ChamadoRequest:
+      type: object
+      required: [titulo, descricao, local, categoriaId, solicitanteId]
+      properties: { titulo: { type: string, maxLength: 180 }, descricao: { type: string, maxLength: 2000 }, local: { type: string, maxLength: 180 }, prioridade: { $ref: '#/components/schemas/Prioridade' }, categoriaId: { type: integer, format: int64 }, solicitanteId: { type: integer, format: int64 } }
+    AssumirChamadoRequest: { type: object, required: [tecnicoId], properties: { tecnicoId: { type: integer, format: int64 } } }
+    CancelarChamadoRequest: { type: object, required: [solicitanteId], properties: { solicitanteId: { type: integer, format: int64 } } }
+    ResolucaoRequest: { type: object, required: [tecnicoId, solucao], properties: { tecnicoId: { type: integer, format: int64 }, solucao: { type: string, maxLength: 2000 } } }
+    InteracaoRequest: { type: object, required: [texto, autorId], properties: { texto: { type: string, maxLength: 2000 }, autorId: { type: integer, format: int64 } } }
+    InteracaoResponse:
+      type: object
+      properties: { id: { type: integer, format: int64 }, texto: { type: string }, dataHora: { type: string, format: date-time }, autorId: { type: integer, format: int64 }, autorNome: { type: string } }
+    ChamadoResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        titulo: { type: string }
+        descricao: { type: string }
+        local: { type: string }
+        prioridade: { $ref: '#/components/schemas/Prioridade' }
+        status: { $ref: '#/components/schemas/StatusChamado' }
+        dataAbertura: { type: string, format: date-time }
+        dataFechamento: { type: string, format: date-time, nullable: true }
+        solucao: { type: string, nullable: true }
+        solicitanteId: { type: integer, format: int64 }
+        solicitanteNome: { type: string }
+        categoriaId: { type: integer, format: int64 }
+        categoriaNome: { type: string }
+        setorId: { type: integer, format: int64 }
+        setorNome: { type: string }
+        tecnicoId: { type: integer, format: int64, nullable: true }
+        tecnicoNome: { type: string, nullable: true }
+        interacoes: { type: array, items: { $ref: '#/components/schemas/InteracaoResponse' } }
+    ApiError:
+      type: object
+      properties: { timestamp: { type: string, format: date-time }, status: { type: integer }, mensagem: { type: string }, caminho: { type: string } }
+    PaginaSetor: { $ref: '#/components/schemas/PaginaBase' }
+    PaginaCategoria: { $ref: '#/components/schemas/PaginaBase' }
+    PaginaUsuario: { $ref: '#/components/schemas/PaginaBase' }
+    PaginaChamado: { $ref: '#/components/schemas/PaginaBase' }
+    PaginaBase:
+      type: object
+      properties:
+        itens: { type: array, items: {} }
+        pagina: { type: integer }
+        tamanho: { type: integer }
+        totalElementos: { type: integer, format: int64 }
+        totalPaginas: { type: integer }

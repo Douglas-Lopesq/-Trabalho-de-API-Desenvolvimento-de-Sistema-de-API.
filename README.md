@@ -1,6 +1,6 @@
 # Sistema de Chamados do IFRN
 
-API REST individual para registrar e acompanhar solicitações de suporte. A aplicação usa Java 25 (LTS), Spring Boot 4, Spring Data JPA, PostgreSQL e Flyway, em camadas de controller, service, repository e model.
+API REST individual para registrar e acompanhar solicitações de suporte. A aplicação usa Java 21, Spring Boot 4, Spring Data JPA, PostgreSQL e Flyway, em camadas de controller, service, repository e model.
 
 ## Executar com Docker
 
@@ -40,11 +40,9 @@ Para apagar também os dados persistidos, remova o volume explicitamente:
 docker compose down --volumes
 ```
 
-Para executar automaticamente o fluxo de login, abertura, assunção, interação, resolução e testes de `401`/`403`, use [scripts/demo-fluxo-chamado.sh](./scripts/demo-fluxo-chamado.sh). O passo a passo está no [roteiro Docker Compose](./ROTEIRO_DOCKER_COMPOSE.md).
-
 ## Desenvolvimento local
 
-Com Java 25, Maven e PostgreSQL disponíveis, configure `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`, depois execute:
+Com Java 21, Maven e PostgreSQL disponíveis, configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET`, depois execute. A chave JWT deve ter pelo menos 32 bytes para o algoritmo HMAC usado pela aplicação; em desenvolvimento, gere uma chave temporária com `export JWT_SECRET="$(openssl rand -base64 32)"`.
 
 ```bash
 mvn spring-boot:run
@@ -54,6 +52,24 @@ Os testes podem ser executados com:
 
 ```bash
 mvn test
+```
+
+## Teste do fluxo completo
+
+O script [`test-flow.ps1`](./test-flow.ps1) sobe a API com Docker Compose e valida o fluxo
+login → abertura de chamado → técnico assume → interação → encerramento. Ele também verifica
+o acesso sem token, esperando HTTP `401` ou `403`.
+
+Execute no PowerShell:
+
+```powershell
+.\test-flow.ps1
+```
+
+Para usar outra porta ou remover os containers ao final:
+
+```powershell
+.\test-flow.ps1 -ApiPort 8081 -DownAfter
 ```
 
 ## Dados iniciais
@@ -123,6 +139,16 @@ Endpoints sem token retornam `401`. Usuários autenticados sem permissão recebe
 ## Exemplos
 
 Veja [`requests.http`](./requests.http) para uma coleção executável com os principais fluxos da API.
+
+## OpenAPI e Swagger
+
+A especificação [`openapi.yaml`](./openapi.yaml) contém a coleção completa de endpoints, schemas,
+exemplos de requisição e autenticação JWT. Importe o arquivo no
+[Swagger Editor](https://editor.swagger.io/) ou configure-o em uma instância do Swagger UI.
+
+No Swagger UI, execute primeiro `POST /auth/login`, copie o campo `token`, clique em
+`Authorize` e informe somente o token. Depois disso, os endpoints protegidos podem ser
+executados pelo botão `Try it out`.
 
 ## Regras de acesso
 

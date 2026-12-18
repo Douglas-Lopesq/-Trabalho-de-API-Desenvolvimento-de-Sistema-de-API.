@@ -14,7 +14,7 @@
     <name>sistema-de-chamados</name>
     <description>API REST para gerenciamento de chamados de suporte do IFRN</description>
     <properties>
-        <java.version>25</java.version>
+        <java.version>21</java.version>
     </properties>
     <dependencies>
         <dependency>
@@ -44,7 +44,6 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>42.7.12</version>
             <scope>runtime</scope>
         </dependency>
         <dependency>
